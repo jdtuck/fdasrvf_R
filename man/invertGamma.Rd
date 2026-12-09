@@ -15,6 +15,12 @@ Returns gamI inverted vector
 \description{
 This function calculates the inverse of gamma
 }
+\details{
+The graph of \code{gam} is interpolated backwards on the uniform grid of
+\eqn{[0, 1]} with a shape-preserving piecewise cubic (pchip, with MATLAB's
+end-slope rule) and rescaled to start at 0 and end at 1. This matches
+\code{invertGamma} in fdasrvf_MATLAB and fdasrsf_python.
+}
 \examples{
 out <- invertGamma(simu_warp$warping_functions[, 1])
 }

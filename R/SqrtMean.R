@@ -30,8 +30,11 @@ SqrtMean <- function(gam){
         psi[,i] = sqrt(pmax(gradient(gam[,i],binsize), 0))
     }
 
-    # Find Direction
-    mu = rowMeans(psi)
+    # Start from the psi closest to the average, as in MATLAB and Python, so
+    # the iteration starts on the unit sphere
+    mnpsi = rowMeans(psi)
+    dqq = sqrt(colSums((psi - mnpsi)^2))
+    mu = psi[, which.min(dqq)]
     stp <- .3
     maxiter = 501
     vec = matrix(0,TT,n)
