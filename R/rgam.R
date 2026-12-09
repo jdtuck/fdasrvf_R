@@ -2,10 +2,21 @@
 #'
 #' Generates random warping functions
 #'
+#' Each warp is built as in fdasrvf_MATLAB and fdasrsf_python. A tangent vector
+#' at the identity is drawn as
+#' \eqn{v(t) = \sqrt{2}(a_1 \sin(2\pi t) + a_2 \cos(2\pi t))}, with
+#' \eqn{a_1, a_2} independent \eqn{N(0, \sigma^2)}. It is mapped to
+#' \eqn{\psi} with the exponential map at \eqn{\psi = 1}, and
+#' \eqn{\psi^2} is integrated to give the warp.
+#'
 #' @param N length of warping function
-#' @param sigma variance of warping functions
+#' @param sigma standard deviation of the Fourier coefficients
 #' @param num number of warping functions
-#' @return gam warping functions
+#' @param center if `TRUE`, compose every warp with the inverse of the sample's
+#'   Karcher mean so the sample is centred on the identity. This makes the warps
+#'   dependent and is not done by the MATLAB or Python versions (default
+#'   `FALSE`)
+#' @return a `num` x `N` matrix of warping functions, one per row
 #' @keywords warping function
 #' @concept diffeomorphism
 #' @references Srivastava, A., Wu, W., Kurtek, S., Klassen, E., Marron, J. S.,
@@ -17,42 +28,34 @@
 #' @export
 #' @examples
 #' gam = rgam(N=101, sigma=.01, num=35)
-rgam <- function(N, sigma, num){
+rgam <- function(N, sigma, num, center = FALSE){
 
-    gam = matrix(0,num,N)
-
-    TT = N - 1
-    time = seq(0,1,length.out=TT)
-    mu = sqrt(rep(1,N-1)*TT/(N-1))
-    omega = 2*pi
-    for (k in 1:num){
-        alpha_i = stats::rnorm(1,sd=sigma)
-        v = alpha_i * rep(1,TT)
-        cnt = 1
-        for (l in 2:3){
-            alpha_i = stats::rnorm(1,sd=sigma)
-            if (l %% 2 !=0){#odd
-                v = v + alpha_i*sqrt(2)*cos(cnt*omega*time)
-                cnt = cnt + 1
-            }
-            if (l %% 2 ==0) #even
-                v = v + alpha_i*sqrt(2)*sin(cnt*omega*time)
-        }
-
-        v = v - (mu%*%t(v))%*%mu/TT;
-        vn = pvecnorm(v,2)/sqrt(TT);
-        psi = cos(vn)*mu + sin(vn)*v/vn;
-        gam[k,] = c(0,cumsum(psi*psi))/N
-
+  gam <- matrix(0, num, N)
+  time <- seq(0, 1, length.out = N)
+  omega <- 2 * pi
+  for (k in 1:num){
+    v <- rep(0, N)
+    cnt <- 1
+    for (l in 2:3){
+      alpha_i <- stats::rnorm(1, sd = sigma)
+      if (l %% 2 != 0){ # odd
+        v <- v + alpha_i * sqrt(2) * cos(cnt * omega * time)
+        cnt <- cnt + 1
+      }
+      if (l %% 2 == 0) # even
+        v <- v + alpha_i * sqrt(2) * sin(cnt * omega * time)
     }
+    psi <- exp_map(rep(1, N), v)
+    gam[k, ] <- cumtrapz(time, psi^2)
+  }
 
-    gamI = SqrtMeanInverse(t(gam))
-    time = seq(0,1,length.out=N)
+  if (center) {
+    gamI <- SqrtMeanInverse(t(gam))
     for (k in 1:num){
-        gam0 = stats::approx(time,gam[k,],xout=(time[length(time)]-time[1])*gamI +
-            time[1])$y
-        gam[k,] = (gam0-gam0[1])/(gam0[length(gam0)]-gam0[1])
+      gam0 <- stats::approx(time, gam[k, ], xout = gamI)$y
+      gam[k, ] <- (gam0 - gam0[1]) / (gam0[N] - gam0[1])
     }
+  }
 
-    return(gam)
+  return(gam)
 }

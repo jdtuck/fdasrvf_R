@@ -4,20 +4,33 @@
 \alias{rgam}
 \title{Random Warping}
 \usage{
-rgam(N, sigma, num)
+rgam(N, sigma, num, center = FALSE)
 }
 \arguments{
 \item{N}{length of warping function}
 
-\item{sigma}{variance of warping functions}
+\item{sigma}{standard deviation of the Fourier coefficients}
 
 \item{num}{number of warping functions}
+
+\item{center}{if \code{TRUE}, compose every warp with the inverse of the sample's
+Karcher mean so the sample is centred on the identity. This makes the warps
+dependent and is not done by the MATLAB or Python versions (default
+\code{FALSE})}
 }
 \value{
-gam warping functions
+a \code{num} x \code{N} matrix of warping functions, one per row
 }
 \description{
 Generates random warping functions
+}
+\details{
+Each warp is built as in fdasrvf_MATLAB and fdasrsf_python. A tangent vector
+at the identity is drawn as
+\eqn{v(t) = \sqrt{2}(a_1 \sin(2\pi t) + a_2 \cos(2\pi t))}, with
+\eqn{a_1, a_2} independent \eqn{N(0, \sigma^2)}. It is mapped to
+\eqn{\psi} with the exponential map at \eqn{\psi = 1}, and
+\eqn{\psi^2} is integrated to give the warp.
 }
 \examples{
 gam = rgam(N=101, sigma=.01, num=35)

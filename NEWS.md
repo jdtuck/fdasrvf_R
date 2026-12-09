@@ -1,5 +1,24 @@
 # fdasrvf (development version)
 
+* consistency with fdasrvf_MATLAB and fdasrsf_python:
+  - `f_to_srvf()` and `srvf_to_f()` use the not-a-knot interpolating cubic
+    spline (as MATLAB's `spline`/`csapi` and scipy's `CubicSpline`) instead of
+    the Forsythe-Malcolm-Moler spline. The two differed only near the ends;
+    not-a-knot has the smaller derivative error there. The SRVFs, and so the
+    alignments, change slightly near the endpoints. `srvf_to_f()` integrates
+    the same spline exactly
+  - `invertGamma()` interpolates with pchip (MATLAB's end-slope rule) instead
+    of linearly, about 100x more accurate for smooth warps, and rescales the
+    inverse to start at 0 and end at 1
+  - `SqrtMean()` starts from the psi closest to the average, a point on the
+    unit sphere, rather than from the average itself
+  - `rgam()` builds warps as MATLAB does: the tangent vector has two Fourier
+    terms and no constant term, on N points, with no projection. The warps
+    are no longer re-centred on the identity by default; the new argument
+    `center = TRUE` keeps the old re-centring. Random warps for a given seed
+    differ from earlier versions. `sigma` is the standard deviation of the
+    Fourier coefficients
+
 # fdasrvf 2.6.0
 
 * ported from MATLAB fdasrvf 3.7.X: new elastic functional statistical

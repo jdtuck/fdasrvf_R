@@ -112,3 +112,25 @@ test_that("`elastic.distance()` of a function to itself is zero", {
   out <- elastic.distance(f, f, t)
   expect_lt(out$Dx, 1e-10)
 })
+
+test_that("`invertGamma()` merges repeated values on exact equality", {
+  # Knots that differ only past the 15th significant digit are distinct to
+  # `unique()` but identical to `as.character()`. Grouping them the latter way
+  # left the merged values shorter than the knots, and the interpolation
+  # recycled them and returned a silently wrong answer.
+  x <- c(0, 1 / 3, 1 / 3 + 2 * .Machine$double.eps / 3, 0.5, 1)
+  expect_gt(length(unique(x)), length(unique(as.character(x))))
+  xout <- seq(0, 1, length.out = 11)
+  expect_silent(out <- pchip_interp(x, c(0, 0.3, 0.3, 0.5, 1), xout))
+  expect_length(out, length(xout))
+  expect_true(all(is.finite(out)))
+
+  # Repeated knots collapse to the mean of their values, as MATLAB's
+  # `unique()` + `accumarray()` do.
+  expect_equal(pchip_interp(c(0, .2, .2, .2, .5, 1), c(0, 1, 2, 3, 4, 5), 0.2), 2)
+
+  # A warping function with a flat piece has repeated values; its inverse is
+  # still a valid warping function.
+  x <- seq(0, 1, length.out = 101)
+  expect_true(is_valid_warping(invertGamma(pmin(pmax((x - 0.3) / 0.4, 0), 1))))
+})
