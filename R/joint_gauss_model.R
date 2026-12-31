@@ -57,7 +57,8 @@ joint_gauss_model <- function(warp_data, n=1, no=5){
   fhat <- array(0,dim=c(M,n))
   for (ii in 1:n){
     fhat[,ii] <- cumtrapzmid(time,qhat[1:M,ii]*abs(qhat[1:M,ii]),sign(qhat[M+1,ii])*(qhat[M+1,ii]^2), id)
-    ft[,ii] <- warp_f_gamma(fhat[,ii], seq(0,1,length.out=M), gamhat[,ii])
+    # fhat(t) = ft(gamhat(t)), so the inverse maps back to ft
+    ft[,ii] <- warp_f_gamma(fhat[,ii], seq(0,1,length.out=M), invertGamma(gamhat[,ii]))
   }
 
   warp_data$fs <- fhat

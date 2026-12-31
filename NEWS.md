@@ -1,5 +1,23 @@
 # fdasrvf (development version)
 
+* `jointFPCA()` and `jointFPCAh()` choose the balance value `C` by the error of
+  the reconstruction from a truncated basis. The previous criterion was
+  evaluated without truncation, where it does not depend on `C`, so the result
+  was arbitrary, changed when a constant was added to the functions, and could
+  be negative. Results that use the default `C` change, including
+  `joint_gauss_model()`, `bootTB()`/`pcaTB()`, the elastic PCR regressions and
+  the elastic changepoint tests with joint fPCA.
+
+* the principal directions (`f_pca`, `q_pca`) and plots of `jointFPCA()` and
+  `jointFPCAh()` applied the phase variation in the wrong direction (features
+  that move right in the data moved left). They now use the inverse warping
+  functions, and those of `jointFPCAh()` include the mean phase, which was left
+  out.
+
+* `joint_gauss_model()` built the samples `ft` with the warping functions instead
+  of their inverses, which reversed the link between amplitude and phase. `fs`,
+  `gams` and `bootTB()` are not affected.
+
 * consistency with fdasrvf_MATLAB and fdasrsf_python:
   - `f_to_srvf()` and `srvf_to_f()` use the not-a-knot interpolating cubic
     spline (as MATLAB's `spline`/`csapi` and scipy's `CubicSpline`) instead of

@@ -46,7 +46,6 @@ jointFPCA <- function(warp_data,
   qn <- warp_data$qn
   M <- nrow(qn)
   N <- ncol(qn)
-  q0 <- warp_data$q0
   gam <- warp_data$warping_functions
   # Set up for fPCA in q-space
   if (srvf){
@@ -56,8 +55,6 @@ jointFPCA <- function(warp_data,
     qn1 <- rbind(qn, m_new)
   } else {
     mqn <- rowMeans(fn)
-    # reconstructions are in function space, so compare them with f0
-    q0 <- warp_data$f0
     qn1 <- fn
   }
 
@@ -69,11 +66,8 @@ jointFPCA <- function(warp_data,
 
   # Joint fPCA --------------------------------------------------------------
   jointfPCAd <- function(qn, vec, C = 1, m = 3, srvf = TRUE) {
-    M <- nrow(qn)
     N <- ncol(qn)
-    time1 <- seq(0, 2, length.out = M + nrow(vec))
     g <- rbind(qn, C * vec)
-    mu_q <- rowMeans(qn)
 
     mu_g <- rowMeans(g)
 
@@ -89,27 +83,7 @@ jointFPCA <- function(warp_data,
       }
     }
 
-    qhat <- matrix(mu_q, M, N) + U[1:M, 1:m] %*% t(a)
-    vechat <- U[(M + 1):length(time1), 1:m] %*% t(a / C)
-    psihat <- apply(vechat, 2, function(x, mu_psi) {
-      exp_map(mu_psi, x)
-    }, mu_psi)
-
-    if (srvf){
-      gamhat <- apply(psihat, 2, function(x, time) {
-        gam_mu = cumtrapz(time, x * x)
-        gam_mu = (gam_mu - min(gam_mu)) / (max(gam_mu) - min(gam_mu))
-      }, seq(0, 1, length.out = M - 1))
-    } else {
-      gamhat <- apply(psihat, 2, function(x, time) {
-        gam_mu = cumtrapz(time, x * x)
-        gam_mu = (gam_mu - min(gam_mu)) / (max(gam_mu) - min(gam_mu))
-      }, seq(0, 1, length.out = M))
-    }
-
     return(list(
-      qhat = qhat,
-      gamhat = gamhat,
       a = a,
       U = U[, 1:m],
       s = s[1:m],
@@ -123,38 +97,15 @@ jointFPCA <- function(warp_data,
 
 
   # Find C ------------------------------------------------------------------
-  findC <- function(C, qn, vec, q0, m, srvf) {
-    out.pca <- jointfPCAd(qn, vec, C, m, srvf)
-    M <- nrow(qn)
-    N <- ncol(qn)
-
-    d <- rep(0, N)
-    for (i in 1:N) {
-      if (srvf) {
-        time <- seq(0, 1, length.out = M - 1)
-        tmp <- warp_q_gamma(out.pca$qhat[1:(M - 1), i], time, invertGamma(out.pca$gamhat[, i]))
-      } else {
-        time <- seq(0, 1, length.out = M)
-        tmp <- warp_f_gamma(out.pca$qhat[, i], time, invertGamma(out.pca$gamhat[, i]))
-      }
-
-      d[i] <- sum(trapz(time, (tmp - q0[, i]) ^ 2))
-    }
-
-    return(sum(d ^ 2) / N)
-  }
-
   m <- M
-  if (is.null(C))
-    C <- stats::optimize(
-      findC,
-      c(0, round(max(qn1))+1),
-      qn = qn1,
-      vec = vec,
-      q0 = q0,
-      m = m,
-      srvf = srvf
-    )$minimum
+  if (is.null(C)) {
+    C <- choose_joint_C(
+      qn1, vec,
+      no = if (is.null(var_exp)) no else NULL,
+      var_exp = var_exp,
+      time = time, id = id, srvf = srvf, mu_psi = mu_psi
+    )
+  }
 
   # Final PCA ---------------------------------------------------------------
   out.pca <- jointfPCAd(qn1, vec, C, m, srvf)
@@ -179,6 +130,8 @@ jointFPCA <- function(warp_data,
         gamhat = (gamhat - min(gamhat)) / (max(gamhat) - min(gamhat))
         if (sum(vechat) == 0)
           gamhat <- seq(0, 1, length.out = M)
+        # fn(t) = f(gam(t)), so the inverse maps back to f
+        gamhat <- invertGamma(gamhat)
         if (id == 1)
           fhat <- spline_cumintegral(time, qhat[1:M] * abs(qhat[1:M])) + sign(qhat[M +
                                                                           1]) * (qhat[M + 1] ^ 2)
@@ -196,6 +149,8 @@ jointFPCA <- function(warp_data,
         gamhat = (gamhat - min(gamhat)) / (max(gamhat) - min(gamhat))
         if (sum(vechat) == 0)
           gamhat <- seq(0, 1, length.out = M)
+        # fn(t) = f(gam(t)), so the inverse maps back to f
+        gamhat <- invertGamma(gamhat)
 
         f_pca[, i, j] <- warp_f_gamma(qhat, seq(0, 1, length.out = M), gamhat)
         q_pca[, i, j] <- f_to_srvf(f_pca[, i, j], seq(0, 1, length.out=M))
@@ -277,7 +232,6 @@ jointFPCAh <- function(warp_data,
   qn <- warp_data$qn
   M <- nrow(qn)
   N <- ncol(qn)
-  q0 <- warp_data$q0
   gam <- warp_data$warping_functions
 
   # Set up for fPCA in q-space
@@ -288,7 +242,6 @@ jointFPCAh <- function(warp_data,
     qn1 <- rbind(qn, m_new)
   } else {
     mqn <- rowMeans(fn)
-    q0 <- warp_data$f0
     qn1 <- fn
   }
 
@@ -298,9 +251,6 @@ jointFPCAh <- function(warp_data,
 
   # Joint fPCA --------------------------------------------------------------
   jointfPCAhd <- function(qn, h, C = 1, var_exp = NULL) {
-    M <- nrow(qn)
-    N <- ncol(qn)
-
     # Run Univariate fPCA
     # q space
     mqn <- rowMeans(qn)
@@ -368,14 +318,8 @@ jointFPCAh <- function(warp_data,
 
     Psi_h = Uh %*% Uz[(no_q + 1):nrow(Uz), ]
 
-    hhat = Psi_h %*% t(cz)
-    gamhat = h_to_gam(hhat / C)
-    qhat = Psi_q %*% t(cz) + mqn
-
     return(
       list(
-        qhat = qhat,
-        gamhat = gamhat,
         cz = cz,
         Psi_q = Psi_q,
         Psi_h = Psi_h,
@@ -391,37 +335,13 @@ jointFPCAh <- function(warp_data,
 
 
   # Find C ------------------------------------------------------------------
-  findCh <- function(C, qn, h, q0, var_exp, srvf) {
-    out.pca <- jointfPCAhd(qn, h, C, var_exp)
-    M <- nrow(qn)
-    N <- ncol(qn)
-
-    d <- rep(0, N)
-    for (i in 1:N) {
-      if (srvf) {
-        time <- seq(0, 1, length.out = M - 1)
-        tmp <- warp_q_gamma(out.pca$qhat[1:(M - 1), i], time, invertGamma(out.pca$gamhat[, i]))
-      } else {
-        time <- seq(0, 1, length.out = M)
-        tmp <- warp_f_gamma(out.pca$qhat[, i], time, invertGamma(out.pca$gamhat[, i]))
-      }
-
-      d[i] <- sum(trapz(time, (tmp - q0[, i]) ^ 2))
-    }
-
-    return(mean(d))
+  if (is.null(C)) {
+    C <- choose_joint_C(
+      qn1, h,
+      var_exp = var_exp,
+      time = time, id = id, srvf = srvf
+    )
   }
-
-  if (is.null(C))
-    C <- stats::optimize(
-      findCh,
-      c(0, round(max(qn1))+1),
-      qn = qn1,
-      h = h,
-      q0 = q0,
-      var_exp = 0.99,
-      srvf = srvf
-    )$minimum
 
   # Final PCA ---------------------------------------------------------------
   out.pca <- jointfPCAhd(qn1, h, C, var_exp = var_exp)
@@ -437,9 +357,11 @@ jointFPCAh <- function(warp_data,
   for (j in 1:no) {
     for (i in 1:length(ci)) {
       qhat <- mqn + out.pca$Psi_q[, j] * (ci[i] * sqrt(out.pca$sz[j]))
-      hhat = out.pca$Psi_h[, j] * (ci[i] * sqrt(out.pca$sz[j])) / C
+      hhat = (mh + out.pca$Psi_h[, j] * (ci[i] * sqrt(out.pca$sz[j]))) / C
       gamhat = h_to_gam(hhat)
       gamhat = (gamhat - min(gamhat)) / (max(gamhat) - min(gamhat))
+      # fn(t) = f(gam(t)), so the inverse maps back to f
+      gamhat <- invertGamma(gamhat)
 
       if (srvf) {
         if (id == 1)
@@ -488,4 +410,80 @@ jointFPCAh <- function(warp_data,
   }
 
   return(jfpcah)
+}
+
+# Weight C of phase relative to amplitude in joint fPCA. It minimizes the error,
+# in the original function space, of the reconstruction from a truncated joint
+# basis. Without truncation the reconstruction does not depend on C.
+#
+# qn: amplitude representation, vec: phase representation, one function per
+# column. no: number of components; if NULL it is chosen from var_exp.
+choose_joint_C <- function(qn, vec, no = NULL, var_exp = 0.99, ...) {
+  mq <- rowMeans(qn)
+  mv <- rowMeans(vec)
+  qc <- qn - mq
+  vc <- vec - mv
+  if (sum(qc^2) == 0 || sum(vc^2) <= .Machine$double.eps * length(vec)) {
+    return(1) # no amplitude or no phase variability
+  }
+
+  # start from the weight giving amplitude and phase equal total variance
+  C0 <- sqrt(sum(qc^2) / sum(vc^2))
+  s2 <- svd(rbind(qc, C0 * vc), nu = 0, nv = 0)$d^2
+  n_for <- function(p) which(cumsum(s2) >= p * sum(s2))[1]
+  if (is.null(no)) {
+    no <- n_for(var_exp)
+  }
+  if (is.na(no) || no >= ncol(qn) - 1) {
+    # (nearly) untruncated, so the error would not identify C
+    no <- n_for(0.99)
+  }
+
+  f <- joint_to_f(qn, vec, ...)
+  idx <- seq_len(nrow(qn))
+  k <- seq_len(no)
+  trunc_err <- function(logC) {
+    s <- svd(rbind(qc, exp(logC) * vc), nu = no, nv = no)
+    g <- s$u %*% (s$d[k] * t(s$v))
+    fhat <- joint_to_f(
+      g[idx, , drop = FALSE] + mq,
+      g[-idx, , drop = FALSE] / exp(logC) + mv,
+      ...
+    )
+    mean((fhat - f)^2)
+  }
+
+  # the error can have several local minima: scan, then refine the best
+  logC <- log(C0) + seq(-log(10), log(10), length.out = 9)
+  err <- sapply(logC, trunc_err)
+  j <- which.min(err)
+  opt <- stats::optimize(trunc_err, logC[c(max(j - 1, 1), min(j + 1, 9))], tol = 0.02)
+  exp(if (opt$objective <= err[j]) opt$minimum else logC[j])
+}
+
+# Functions before alignment from their amplitude (qn) and phase (vec)
+# representations, one function per column. vec holds shooting vectors from
+# mu_psi, or gam_to_h() of the warping functions if mu_psi is NULL.
+joint_to_f <- function(qn, vec, time, id, srvf, mu_psi = NULL) {
+  M <- length(time)
+  t01 <- (time - time[1]) / (time[M] - time[1])
+  f <- matrix(0, M, ncol(qn))
+  for (i in seq_len(ncol(qn))) {
+    fn <- qn[1:M, i]
+    if (srvf) {
+      fn <- cumtrapz(time, fn * abs(fn))
+      fn <- fn - fn[id] + sign(qn[M + 1, i]) * qn[M + 1, i]^2
+    }
+    if (is.null(mu_psi)) {
+      gam_dev <- exp(vec[, i] - max(vec[, i]))
+    } else {
+      gam_dev <- exp_map(mu_psi, vec[, i])^2
+    }
+    # keep the warping function strictly increasing, so it can be inverted
+    gam_dev <- pmax(gam_dev, 1e-8 * max(gam_dev))
+    gam <- c(0, cumsum((gam_dev[-1] + gam_dev[-M]) / 2))
+    # fn(t) = f(gam(t)), so f is fn interpolated from the points gam(t)
+    f[, i] <- stats::approx(gam / gam[M], fn, xout = t01, rule = 2)$y
+  }
+  f
 }
