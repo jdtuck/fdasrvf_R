@@ -130,6 +130,8 @@ jointFPCA <- function(warp_data,
         gamhat = (gamhat - min(gamhat)) / (max(gamhat) - min(gamhat))
         if (sum(vechat) == 0)
           gamhat <- seq(0, 1, length.out = M)
+        # fn(t) = f(gam(t)), so the inverse maps back to f
+        gamhat <- invertGamma(gamhat)
         if (id == 1)
           fhat <- spline_cumintegral(time, qhat[1:M] * abs(qhat[1:M])) + sign(qhat[M +
                                                                           1]) * (qhat[M + 1] ^ 2)
@@ -147,6 +149,8 @@ jointFPCA <- function(warp_data,
         gamhat = (gamhat - min(gamhat)) / (max(gamhat) - min(gamhat))
         if (sum(vechat) == 0)
           gamhat <- seq(0, 1, length.out = M)
+        # fn(t) = f(gam(t)), so the inverse maps back to f
+        gamhat <- invertGamma(gamhat)
 
         f_pca[, i, j] <- warp_f_gamma(qhat, seq(0, 1, length.out = M), gamhat)
         q_pca[, i, j] <- f_to_srvf(f_pca[, i, j], seq(0, 1, length.out=M))
@@ -353,9 +357,11 @@ jointFPCAh <- function(warp_data,
   for (j in 1:no) {
     for (i in 1:length(ci)) {
       qhat <- mqn + out.pca$Psi_q[, j] * (ci[i] * sqrt(out.pca$sz[j]))
-      hhat = out.pca$Psi_h[, j] * (ci[i] * sqrt(out.pca$sz[j])) / C
+      hhat = (mh + out.pca$Psi_h[, j] * (ci[i] * sqrt(out.pca$sz[j]))) / C
       gamhat = h_to_gam(hhat)
       gamhat = (gamhat - min(gamhat)) / (max(gamhat) - min(gamhat))
+      # fn(t) = f(gam(t)), so the inverse maps back to f
+      gamhat <- invertGamma(gamhat)
 
       if (srvf) {
         if (id == 1)

@@ -70,3 +70,19 @@ test_that("a supplied balance value is used as is", {
   expect_equal(jointFPCA(warp, C = 2, showplot = FALSE)$C, 2)
   expect_equal(jointFPCAh(warp, C = 2, showplot = FALSE)$C, 2)
 })
+
+test_that("principal directions move features the way the data do", {
+  t <- seq(0, 1, length.out = 101)
+  center <- 0.4 + 0.05 * as.vector(scale((1:15)^1.5))
+  f <- sapply(center, function(m) exp(-(t - m)^2 / (2 * 0.08^2)))
+  moving <- suppressMessages(time_warping(f, t))
+  peak <- function(x) t[which.max(x)]
+  for (fpca in list(jointFPCA, jointFPCAh)) {
+    for (srvf in c(FALSE, TRUE)) {
+      fit <- fpca(moving, srvf = srvf, showplot = FALSE)
+      line <- stats::lm(center ~ as.matrix(fit$coef)[, 1])$coefficients
+      expected <- line[1] + line[2] * c(-1, 0, 1) * sqrt(fit$latent[1])
+      expect_lt(max(abs(apply(fit$f_pca[, , 1], 2, peak) - expected)), 0.02)
+    }
+  }
+})

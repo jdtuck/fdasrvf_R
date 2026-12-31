@@ -8,6 +8,12 @@
   `joint_gauss_model()`, `bootTB()`/`pcaTB()`, the elastic PCR regressions and
   the elastic changepoint tests with joint fPCA.
 
+* the principal directions (`f_pca`, `q_pca`) and plots of `jointFPCA()` and
+  `jointFPCAh()` applied the phase variation in the wrong direction (features
+  that move right in the data moved left). They now use the inverse warping
+  functions, and those of `jointFPCAh()` include the mean phase, which was left
+  out.
+
 * consistency with fdasrvf_MATLAB and fdasrsf_python:
   - `f_to_srvf()` and `srvf_to_f()` use the not-a-knot interpolating cubic
     spline (as MATLAB's `spline`/`csapi` and scipy's `CubicSpline`) instead of
