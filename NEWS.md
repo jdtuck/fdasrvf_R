@@ -1,5 +1,13 @@
 # fdasrvf (development version)
 
+* `jointFPCA()` and `jointFPCAh()` choose the balance value `C` by the error of
+  the reconstruction from a truncated basis. The previous criterion was
+  evaluated without truncation, where it does not depend on `C`, so the result
+  was arbitrary, changed when a constant was added to the functions, and could
+  be negative. Results that use the default `C` change, including
+  `joint_gauss_model()`, `bootTB()`/`pcaTB()`, the elastic PCR regressions and
+  the elastic changepoint tests with joint fPCA.
+
 * consistency with fdasrvf_MATLAB and fdasrsf_python:
   - `f_to_srvf()` and `srvf_to_f()` use the not-a-knot interpolating cubic
     spline (as MATLAB's `spline`/`csapi` and scipy's `CubicSpline`) instead of
