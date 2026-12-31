@@ -1,4 +1,4 @@
-# fdasrvf (development version)
+# fdasrvf 2.7.0
 
 * `jointFPCA()` and `jointFPCAh()` choose the balance value `C` by the error of
   the reconstruction from a truncated basis. The previous criterion was
