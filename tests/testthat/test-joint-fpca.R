@@ -86,3 +86,18 @@ test_that("principal directions move features the way the data do", {
     }
   }
 })
+
+test_that("`joint_gauss_model()` samples keep the link between height and location", {
+  t <- seq(0, 1, length.out = 101)
+  center <- 0.4 + 0.05 * as.vector(scale((1:15)^1.5))
+  # taller bumps sit further to the right
+  f <- sapply(center, function(m) (1 + 4 * (m - 0.4)) * exp(-(t - m)^2 / (2 * 0.08^2)))
+  moving <- suppressMessages(time_warping(f, t))
+  set.seed(1)
+  out <- joint_gauss_model(moving, n = 200)
+  peak <- t[apply(out$ft, 2, which.max)]
+  expect_gt(cor(peak, apply(out$ft, 2, max)), 0.9)
+  # gams are warps from the original to the aligned samples: fs = ft(gams)
+  fs <- sapply(1:200, function(i) warp_f_gamma(out$ft[, i], t, out$gams[, i]))
+  expect_lt(max(abs(fs - out$fs)), 0.05)
+})

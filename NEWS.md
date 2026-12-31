@@ -14,6 +14,10 @@
   functions, and those of `jointFPCAh()` include the mean phase, which was left
   out.
 
+* `joint_gauss_model()` built the samples `ft` with the warping functions instead
+  of their inverses, which reversed the link between amplitude and phase. `fs`,
+  `gams` and `bootTB()` are not affected.
+
 * consistency with fdasrvf_MATLAB and fdasrsf_python:
   - `f_to_srvf()` and `srvf_to_f()` use the not-a-knot interpolating cubic
     spline (as MATLAB's `spline`/`csapi` and scipy's `CubicSpline`) instead of
